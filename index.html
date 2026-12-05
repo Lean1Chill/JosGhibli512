@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Atardecer en el Malecón — Cap. 1</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="rotateHint" class="rotate-hint">
+    <div class="rotate-card">
+      <div class="rotate-icon">📱↻</div>
+      <p>Gira tu celular en horizontal para vivir el viaje</p>
+    </div>
+  </div>
+
+  <main class="game-shell">
+    <canvas id="gameCanvas" width="1280" height="720"></canvas>
+    <audio id="bgMusic" src="assets/SweetMarie.mp3" loop preload="auto"></audio>
+
+    <!-- HUD superior -->
+    <header id="hud" class="hud hidden">
+      <div class="hud-left">
+        <span id="sceneBadge" class="scene-badge">1/3 · El Tren</span>
+        <span id="missionStatus" class="mission-text">Misión: Explora el tren</span>
+      </div>
+      <div class="hud-right">
+        <div id="ramoBadge" class="item-badge hidden" title="Llevas el ramo">
+          <img src="assets/Ramo.png" alt="Ramo" />
+          <span>Ramo</span>
+        </div>
+        <div id="totoroBadge" class="item-badge hidden" title="Llevas a Totoro contigo">
+          <img src="assets/Totoro.png" alt="Totoro" />
+          <span>Totoro</span>
+        </div>
+        <button id="audioBtn" class="hud-icon-btn" type="button" title="Silenciar o activar música" aria-label="Música">🔊</button>
+        <button id="menuBtn" class="hud-icon-btn" type="button" title="Cambiar personaje" aria-label="Cambiar personaje">↺</button>
+      </div>
+    </header>
+
+    <div id="hudNotice" class="hud-notice hidden" role="status" aria-live="polite"></div>
+
+    <!-- Botones claros para regresar y avanzar entre escenarios -->
+    <button id="prevSceneBtn" class="scene-nav-btn scene-nav-prev hidden" type="button" aria-label="Escena anterior">
+      <span class="nav-arrow">◀</span>
+      <span id="prevSceneLabel" class="nav-label">Tren</span>
+    </button>
+
+    <button id="nextSceneBtn" class="scene-nav-btn scene-nav-next hidden" type="button" aria-label="Siguiente escena">
+      <span id="nextSceneLabel" class="nav-label">Puente</span>
+      <span class="nav-arrow">▶</span>
+    </button>
+
+    <!-- Controles táctiles para celular -->
+    <div id="touchControls" class="touch-controls hidden">
+      <div class="dpad" aria-label="Controles de movimiento">
+        <button id="btnUp" class="touch-btn dpad-up" type="button" aria-label="Arriba">▲</button>
+        <button id="btnLeft" class="touch-btn dpad-left" type="button" aria-label="Izquierda">◀</button>
+        <button id="btnRight" class="touch-btn dpad-right" type="button" aria-label="Derecha">▶</button>
+        <button id="btnDown" class="touch-btn dpad-down" type="button" aria-label="Abajo">▼</button>
+      </div>
+      <button id="btnAction" class="touch-btn action-btn" type="button" aria-label="Interactuar">Explorar</button>
+    </div>
+
+    <!-- Cuadro de diálogo -->
+    <div id="dialogueBox" class="dialogue-box hidden">
+      <div class="dialogue-header">
+        <span id="speakerName"></span>
+        <img id="dialogueItem" class="dialogue-item hidden" src="assets/Ramo.png" alt="Objeto" />
+      </div>
+      <p id="dialogueText"></p>
+      <div id="dialogueChoices" class="dialogue-choices"></div>
+      <button id="nextBtn" class="btn" type="button">Continuar</button>
+    </div>
+
+    <!-- Pantalla inicial: elección de personaje -->
+    <section id="startScreen" class="start-overlay">
+      <div class="start-card">
+        <p class="start-kicker">Capítulo 1 · Viaje al Atardecer</p>
+        <h1 class="start-title">El Tren rumbo al Malecón</h1>
+        <p class="start-subtitle">Elige con quién recorrer el tren sobre el mar, el puente rojo y el atardecer:</p>
+
+        <div class="character-grid">
+          <button id="chooseLeandro" class="character-card selected" type="button" data-character="leandro">
+            <div class="character-portrait">
+              <img src="assets/Leandro.png" alt="Leandro" />
+            </div>
+            <div class="character-info">
+              <h2>Leandro</h2>
+              <p>Lleva un ramo especial y el corazón decidido.</p>
+              <span class="choose-pill">Jugar como Leandro</span>
+            </div>
+          </button>
+
+          <button id="chooseJoseline" class="character-card" type="button" data-character="joseline">
+            <div class="character-portrait">
+              <img src="assets/Joseline.png" alt="Joseline" />
+            </div>
+            <div class="character-info">
+              <h2>Joseline</h2>
+              <p>Sigue las señales rumbo a un encuentro inolvidable.</p>
+              <span class="choose-pill">Jugar como Joseline</span>
+            </div>
+          </button>
+        </div>
+
+        <p class="controls-hint">PC: ▲ ▼ ◀ ▶ o W A S D para caminar · Espacio / E para interactuar &nbsp;|&nbsp; Celular: controles en pantalla</p>
+      </div>
+    </section>
+
+    <!-- Pantalla final -->
+    <section id="endingOverlay" class="ending-overlay hidden">
+      <div class="ending-card">
+        <div class="ending-art">
+          <img class="ending-portrait" src="assets/Retrato.png" alt="Leandro y Joseline" />
+          <img class="ending-ramo" src="assets/Ramo.png" alt="Ramo de flores" />
+        </div>
+        <h2>Capítulo 1 completado</h2>
+        <p id="endingSummary">Un atardecer tranquilo, un ramo de flores y un nuevo comienzo juntos.</p>
+        <p class="sub">Joseline aceptó ser la enamorada de Leandro ♡ · Próximamente: Capítulo 2</p>
+        <div class="ending-actions">
+          <button id="replayBtn" class="btn" type="button">Jugar de nuevo</button>
+          <button id="switchCharBtn" class="btn btn-secondary" type="button">Elegir otro personaje</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>
