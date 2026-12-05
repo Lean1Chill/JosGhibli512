@@ -4,12 +4,15 @@ ctx.imageSmoothingEnabled = false;
 
 const bgMusic = document.getElementById("bgMusic");
 const audioBtn = document.getElementById("audioBtn");
+const fullscreenBtn = document.getElementById("fullscreenBtn");
+const fullscreenIcon = document.getElementById("fullscreenIcon");
 
 const startScreen = document.getElementById("startScreen");
 const chooseLeandroBtn = document.getElementById("chooseLeandro");
 const chooseJoselineBtn = document.getElementById("chooseJoseline");
 
 const hud = document.getElementById("hud");
+const hudLeft = document.getElementById("hudLeft");
 const sceneBadgeEl = document.getElementById("sceneBadge");
 const missionStatusEl = document.getElementById("missionStatus");
 const ramoBadgeEl = document.getElementById("ramoBadge");
@@ -293,6 +296,65 @@ function toggleMusic() {
     }
 }
 
+function isFullscreenActive() {
+    return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+}
+
+function updateFullscreenButton() {
+    if (!fullscreenBtn || !fullscreenIcon) return;
+    const active = isFullscreenActive();
+    fullscreenBtn.classList.toggle("is-active", active);
+    fullscreenBtn.setAttribute("aria-pressed", active ? "true" : "false");
+    fullscreenBtn.setAttribute("aria-label", active ? "Salir de pantalla completa" : "Pantalla completa");
+    fullscreenBtn.title = active ? "Salir de pantalla completa" : "Pantalla completa";
+    fullscreenIcon.innerHTML = active
+        ? '<path d="M4 14h6v6" /><path d="M20 10h-6V4" /><path d="M14 10l7-7" /><path d="M3 21l7-7" />'
+        : '<path d="M8 3H5a2 2 0 0 0-2 2v3" /><path d="M16 3h3a2 2 0 0 1 2 2v3" /><path d="M8 21H5a2 2 0 0 1-2-2v-3" /><path d="M16 21h3a2 2 0 0 0 2-2v-3" />';
+}
+
+function showFullscreenFallbackNotice() {
+    const isStandalone =
+        (typeof window.navigator !== "undefined" && window.navigator.standalone === true) ||
+        (typeof window.matchMedia === "function" && window.matchMedia("(display-mode: standalone)").matches);
+    const msg = isStandalone
+        ? "Ya estás en modo app; gira tu celular en horizontal para aprovechar toda la pantalla."
+        : "Este navegador no permite pantalla completa: gira tu celular en horizontal o añádelo a tu pantalla de inicio.";
+    showHudNotice(msg, 4800);
+}
+
+function toggleFullscreen() {
+    try {
+        if (isFullscreenActive()) {
+            if (typeof document.exitFullscreen === "function") {
+                const res = document.exitFullscreen();
+                if (res && typeof res.catch === "function") {
+                    res.catch(() => {});
+                }
+            } else if (typeof document.webkitExitFullscreen === "function") {
+                document.webkitExitFullscreen();
+            }
+            return;
+        }
+
+        const root = document.documentElement;
+        if (typeof root.requestFullscreen === "function" && document.fullscreenEnabled !== false) {
+            const res = root.requestFullscreen();
+            if (res && typeof res.catch === "function") {
+                res.catch(() => showFullscreenFallbackNotice());
+            }
+        } else if (typeof root.webkitRequestFullscreen === "function" && document.webkitFullscreenEnabled !== false) {
+            const res = root.webkitRequestFullscreen();
+            if (res && typeof res.catch === "function") {
+                res.catch(() => showFullscreenFallbackNotice());
+            }
+        } else {
+            showFullscreenFallbackNotice();
+        }
+    } catch (err) {
+        showFullscreenFallbackNotice();
+    }
+}
+
 function showHudNotice(message, durationMs = 3400) {
     hudNoticeEl.textContent = message;
     hudNoticeEl.classList.remove("hidden");
@@ -413,6 +475,8 @@ function startGame(characterKey) {
     endingOverlay.classList.add("hidden");
     dialogueBox.classList.add("hidden");
     hud.classList.remove("hidden");
+    hudLeft.classList.remove("hidden");
+    menuBtn.classList.remove("hidden");
     touchControls.classList.remove("hidden");
     tryPlayMusic();
     updateSceneUI();
@@ -427,7 +491,10 @@ function showStartScreen() {
     clearMovementInputs();
     dialogueBox.classList.add("hidden");
     endingOverlay.classList.add("hidden");
-    hud.classList.add("hidden");
+    hudLeft.classList.add("hidden");
+    menuBtn.classList.add("hidden");
+    ramoBadgeEl.classList.add("hidden");
+    totoroBadgeEl.classList.add("hidden");
     hudNoticeEl.classList.add("hidden");
     touchControls.classList.add("hidden");
     prevSceneBtn.classList.add("hidden");
@@ -813,6 +880,10 @@ function interact() {
 chooseLeandroBtn.addEventListener("click", () => startGame("leandro"));
 chooseJoselineBtn.addEventListener("click", () => startGame("joseline"));
 audioBtn.addEventListener("click", toggleMusic);
+fullscreenBtn.addEventListener("click", toggleFullscreen);
+document.addEventListener("fullscreenchange", updateFullscreenButton);
+document.addEventListener("webkitfullscreenchange", updateFullscreenButton);
+updateFullscreenButton();
 
 prevSceneBtn.addEventListener("click", () => {
     tryPlayMusic();
