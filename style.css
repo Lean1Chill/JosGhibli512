@@ -83,7 +83,7 @@ canvas {
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    z-index: 12;
+    z-index: 40;
     pointer-events: none;
 }
 
@@ -120,6 +120,7 @@ canvas {
     display: flex;
     align-items: center;
     gap: 7px;
+    margin-left: auto;
     pointer-events: auto;
 }
 
@@ -163,22 +164,31 @@ canvas {
     background: rgba(244, 190, 122, 0.28);
 }
 
+.hud-icon-btn.is-active {
+    background: rgba(244, 190, 122, 0.34);
+    border-color: #ffe2b8;
+    color: #fff3dd;
+}
+
 .hud-notice {
     position: absolute;
     top: 56px;
     left: 50%;
     transform: translateX(-50%);
-    z-index: 15;
-    padding: 6px 14px;
-    border-radius: 999px;
+    z-index: 45;
+    max-width: min(540px, calc(100% - 28px));
+    padding: 7px 14px;
+    border-radius: 14px;
     border: 1px solid #f4be7a;
-    background: rgba(24, 18, 30, 0.92);
+    background: rgba(24, 18, 30, 0.94);
     color: #ffe2b8;
-    font-size: clamp(11px, 1.5vw, 13px);
+    font-size: clamp(11px, 1.45vw, 13px);
     font-weight: bold;
+    line-height: 1.35;
+    text-align: center;
     pointer-events: none;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
-    white-space: nowrap;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    white-space: normal;
 }
 
 /* Botones de navegación entre escenas */
