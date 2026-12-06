@@ -939,4 +939,431 @@ canvas.addEventListener("click", (e) => {
 
     if (scene.next && Math.abs(clickX - scene.next.portalX) < 85 && Math.abs(state.playerX - scene.next.portalX) < 165) {
         goToScene(scene.next.target, "next");
-        return
+        return;
+    }
+    if (scene.prev && Math.abs(clickX - scene.prev.portalX) < 85 && Math.abs(state.playerX - scene.prev.portalX) < 165) {
+        goToScene(scene.prev.target, "prev");
+        return;
+    }
+
+    const near = getNearbyInteractable();
+    if (near && Math.abs(clickX - near.x) < 105) {
+        interact();
+    }
+});
+
+// Controles de teclado en PC
+window.addEventListener("keydown", (e) => {
+    const key = e.key.toLowerCase();
+    keys[key] = true;
+
+    if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
+        e.preventDefault();
+    }
+
+    if (!state.started) {
+        if (key === "arrowleft" || key === "a") {
+            state.highlightedChar = "leandro";
+            updateCharacterSelectionUI();
+        } else if (key === "arrowright" || key === "d") {
+            state.highlightedChar = "joselin";
+            updateCharacterSelectionUI();
+        } else if (key === "enter" || key === " ") {
+            startGame(state.highlightedChar);
+        }
+        return;
+    }
+
+    if (key === " " || key === "e" || key === "enter") {
+        interact();
+    }
+});
+
+window.addEventListener("keyup", (e) => {
+    keys[e.key.toLowerCase()] = false;
+});
+
+window.addEventListener("blur", () => {
+    Object.keys(keys).forEach((k) => {
+        keys[k] = false;
+    });
+    clearMovementInputs();
+});
+
+function update() {
+    state.hollinPhase += 0.14;
+
+    // Transición suave basada en tiempo entre escenas (nunca queda bloqueada)
+    if (state.transition.active) {
+        const halfDuration = 160;
+        const elapsed = performance.now() - state.transition.startedAt;
+        if (state.transition.phase === "out") {
+            state.transition.alpha = Math.min(1, elapsed / halfDuration);
+            if (elapsed >= halfDuration) {
+                applySceneArrival(state.transition.targetScene, state.transition.via);
+                state.transition.phase = "in";
+                state.transition.startedAt = performance.now();
+                state.transition.alpha = 1;
+            }
+        } else {
+            state.transition.alpha = Math.max(0, 1 - elapsed / halfDuration);
+            if (elapsed >= halfDuration) {
+                finishSceneTransition();
+            }
+        }
+    }
+
+    const scene = currentScene();
+
+    state.isMoving = false;
+    if (
+        state.started &&
+        !state.activeDialogue &&
+        !state.transition.active &&
+        endingOverlay.classList.contains("hidden")
+    ) {
+        const speedX = 4.5;
+        const speedY = 3.2;
+
+        if (keys["arrowright"] || keys["d"] || touchState.right) {
+            state.playerX = Math.min(scene.maxX, state.playerX + speedX);
+            state.facing = 1;
+            state.isMoving = true;
+        }
+        if (keys["arrowleft"] || keys["a"] || touchState.left) {
+            state.playerX = Math.max(scene.minX, state.playerX - speedX);
+            state.facing = -1;
+            state.isMoving = true;
+        }
+        if (keys["arrowup"] || keys["w"] || touchState.up) {
+            state.playerY = Math.max(scene.minY, state.playerY - speedY);
+            state.isMoving = true;
+        }
+        if (keys["arrowdown"] || keys["s"] || touchState.down) {
+            state.playerY = Math.min(scene.maxY, state.playerY + speedY);
+            state.isMoving = true;
+        }
+    }
+
+    if (state.isMoving) {
+        state.walkPhase += 0.22;
+    } else {
+        state.walkPhase = 0;
+    }
+
+    // Actualizar botón de acción y pulso en navegación
+    const near = state.started ? getNearbyInteractable() : null;
+    btnAction.style.opacity = near ? "1" : "0.52";
+    if (!near) {
+        btnAction.textContent = "Explorar";
+    } else if (near.type === "ramo") {
+        btnAction.textContent = "Tomar Ramo";
+    } else if (near.type === "totoro") {
+        btnAction.textContent = "Recoger Totoro";
+    } else if (near.type === "hollin") {
+        btnAction.textContent = "Ver Hollín";
+    } else if (near.type === "partner") {
+        btnAction.textContent = "Hablar ♡";
+    } else if (near.type === "next" && scene.next) {
+        btnAction.textContent = `Ir a ${scene.next.label} ▶`;
+    } else if (near.type === "prev" && scene.prev) {
+        btnAction.textContent = `◀ Volver a ${scene.prev.label}`;
+    }
+
+    nextSceneBtn.classList.toggle("pulse", Boolean(near && near.type === "next"));
+    prevSceneBtn.classList.toggle("pulse", Boolean(near && near.type === "prev"));
+
+    // Partículas ambientales
+    state.petals.forEach((p) => {
+        p.x += p.speedX + (state.accepted ? -0.45 : 0);
+        p.y += p.speedY;
+        if (p.y > canvas.height || p.x < -20) {
+            p.x = Math.random() * (canvas.width + 140);
+            p.y = -15;
+        }
+    });
+}
+
+function drawShadow(centerX, footY, width, scale = 1) {
+    ctx.save();
+    ctx.fillStyle = "rgba(18, 12, 24, 0.34)";
+    ctx.beginPath();
+    ctx.ellipse(centerX, footY + 2, width * 0.34 * scale, 8 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+}
+
+function drawSprite(img, centerX, footY, targetHeight, flipHorizontal = false, withShadow = true) {
+    if (!isDrawableReady(img)) return;
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    const ratio = w / h;
+    const drawHeight = targetHeight;
+    const drawWidth = drawHeight * ratio;
+    const drawX = centerX - drawWidth / 2;
+    const drawY = footY - drawHeight;
+
+    if (withShadow) {
+        drawShadow(centerX, footY, drawWidth);
+    }
+
+    ctx.save();
+    if (flipHorizontal) {
+        ctx.translate(centerX, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(img, -drawWidth / 2, drawY, drawWidth, drawHeight);
+    } else {
+        ctx.drawImage(img, drawX, drawY, drawWidth, drawHeight);
+    }
+    ctx.restore();
+}
+
+function drawHollin(hollinCfg) {
+    const img = assets.hollin;
+    if (!isDrawableReady(img)) return;
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    const ratio = w / h;
+    const baseHeight = hollinCfg.height;
+    const baseWidth = baseHeight * ratio;
+
+    const jump = Math.abs(Math.sin(state.hollinPhase));
+    const jumpOffset = jump * 24;
+    const squash = jump < 0.16 ? 1.07 : 1 - jump * 0.05;
+    const stretch = jump < 0.16 ? 0.92 : 1 + jump * 0.06;
+
+    const drawWidth = baseWidth * squash;
+    const drawHeight = baseHeight * stretch;
+    const drawX = hollinCfg.x - drawWidth / 2;
+    const drawY = hollinCfg.y - jumpOffset - drawHeight;
+
+    drawShadow(hollinCfg.x, hollinCfg.y, baseWidth, 1 - jump * 0.25);
+    ctx.drawImage(img, drawX, drawY, drawWidth, drawHeight);
+}
+
+function drawRoundedRect(x, y, width, height, radius) {
+    if (typeof ctx.roundRect === "function") {
+        ctx.beginPath();
+        ctx.roundRect(x, y, width, height, radius);
+        return;
+    }
+    const r = Math.min(radius, width / 2, height / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + width - r, y);
+    ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+    ctx.lineTo(x + width, y + height - r);
+    ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+    ctx.lineTo(x + r, y + height);
+    ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+}
+
+function drawPortalMarker(x, y, label, direction) {
+    const pulse = Math.sin(Date.now() * 0.005) * 4;
+    ctx.save();
+    ctx.fillStyle = "rgba(255, 212, 153, 0.22)";
+    ctx.beginPath();
+    ctx.ellipse(x, y + 4, 34 + pulse * 0.6, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(255, 212, 153, 0.85)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(20, 16, 24, 0.84)";
+    const pillW = 108;
+    const pillH = 26;
+    const pillX = x - pillW / 2;
+    const pillY = y - 58 + pulse * 0.5;
+    drawRoundedRect(pillX, pillY, pillW, pillH, 13);
+    ctx.fill();
+    ctx.strokeStyle = "#f4be7a";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffd499";
+    ctx.font = "bold 13px Courier New";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(direction === "next" ? `${label} ▶` : `◀ ${label}`, x, pillY + pillH / 2 + 1);
+    ctx.restore();
+}
+
+function drawHeldFlower(ownerX, footY, ownerFacing, charHeight) {
+    if (!isDrawableReady(assets.ramo)) return;
+    const ramoH = 54;
+    const ramoW = ramoH * ((assets.ramo.naturalWidth || assets.ramo.width) / (assets.ramo.naturalHeight || assets.ramo.height));
+    const offsetX = ownerFacing === 1 ? 30 : -30 - ramoW;
+    ctx.drawImage(assets.ramo, ownerX + offsetX, footY - charHeight * 0.54, ramoW, ramoH);
+}
+
+function drawCarriedTotoro(ownerX, footY, ownerFacing, charHeight) {
+    if (!isDrawableReady(assets.totoro)) return;
+    const totoroH = 48;
+    const totoroW = totoroH * ((assets.totoro.naturalWidth || assets.totoro.width) / (assets.totoro.naturalHeight || assets.totoro.height));
+    const offsetX = ownerFacing === 1 ? -26 - totoroW * 0.6 : 26 - totoroW * 0.4;
+    ctx.drawImage(assets.totoro, ownerX + offsetX, footY - charHeight * 0.72, totoroW, totoroH);
+}
+
+function draw() {
+    const scene = currentScene();
+
+    ctx.fillStyle = "#1c1622";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const bgImg = assets[scene.bgKey];
+    if (isDrawableReady(bgImg)) {
+        ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
+    }
+
+    // Marcadores de portal dentro del escenario
+    if (state.started) {
+        if (scene.prev) {
+            drawPortalMarker(scene.prev.portalX, scene.prev.portalY, scene.prev.label, "prev");
+        }
+        if (scene.next) {
+            drawPortalMarker(scene.next.portalX, scene.next.portalY, scene.next.label, "next");
+        }
+    }
+
+    // Lista de entidades ordenadas por profundidad (Y)
+    const drawables = [];
+
+    if (scene.ramo && state.player === "leandro" && !state.hasFlower && !state.accepted) {
+        drawables.push({
+            sortY: scene.ramo.y,
+            render: () => {
+                const floatY = Math.sin(Date.now() * 0.004) * 3;
+                drawSprite(assets.ramo, scene.ramo.x, scene.ramo.y + floatY, scene.ramo.height, false, false);
+            },
+        });
+    }
+
+    if (scene.hollin) {
+        drawables.push({
+            sortY: scene.hollin.y,
+            render: () => drawHollin(scene.hollin),
+        });
+    }
+
+    if (scene.totoro && !state.hasTotoro) {
+        drawables.push({
+            sortY: scene.totoro.y,
+            render: () => drawSprite(assets.totoro, scene.totoro.x, scene.totoro.y, scene.totoro.height, false, true),
+        });
+    }
+
+    if (scene.partnerX) {
+        drawables.push({
+            sortY: scene.partnerY,
+            render: () => {
+                const partnerKey = getPartnerKey();
+                const partnerMeta = CHARACTER_META[partnerKey];
+                const partnerFacing = -1;
+                const flipPartner = partnerFacing !== partnerMeta.baseFacing;
+                drawSprite(assets[partnerKey], scene.partnerX, scene.partnerY, scene.charHeight, flipPartner, true);
+
+                if (state.player === "joselin" && !state.accepted) {
+                    drawHeldFlower(scene.partnerX, scene.partnerY, partnerFacing, scene.charHeight);
+                }
+
+                if (state.accepted && state.player === "leandro") {
+                    drawHeldFlower(scene.partnerX, scene.partnerY, partnerFacing, scene.charHeight);
+                }
+            },
+        });
+    }
+
+    if (state.started) {
+        drawables.push({
+            sortY: state.playerY,
+            render: () => {
+                const playerMeta = CHARACTER_META[state.player];
+                const flipPlayer = state.facing !== playerMeta.baseFacing;
+                const bobY = state.isMoving ? Math.abs(Math.sin(state.walkPhase)) * 4 : 0;
+
+                if (state.hasTotoro) {
+                    drawCarriedTotoro(state.playerX, state.playerY - bobY, state.facing, scene.charHeight);
+                }
+
+                drawSprite(assets[state.player], state.playerX, state.playerY - bobY, scene.charHeight, flipPlayer, true);
+
+                if (state.player === "leandro" && state.hasFlower && !state.accepted) {
+                    drawHeldFlower(state.playerX, state.playerY - bobY, state.facing, scene.charHeight);
+                }
+
+                if (state.accepted && state.player === "joselin") {
+                    drawHeldFlower(state.playerX, state.playerY - bobY, state.facing, scene.charHeight);
+                }
+            },
+        });
+    }
+
+    drawables.sort((a, b) => a.sortY - b.sortY);
+    drawables.forEach((item) => item.render());
+
+    if (state.accepted && scene.partnerX) {
+        ctx.save();
+        ctx.fillStyle = "#ff8fb1";
+        ctx.font = "bold 24px Courier New";
+        ctx.textAlign = "center";
+        ctx.fillText(
+            "♡",
+            (state.playerX + scene.partnerX) / 2,
+            Math.min(state.playerY, scene.partnerY) - scene.charHeight - 22
+        );
+        ctx.restore();
+    }
+
+    // Indicador de interacción cercano
+    if (state.started) {
+        const near = getNearbyInteractable();
+        if (near && !state.activeDialogue && !state.transition.active) {
+            const bounce = Math.sin(Date.now() * 0.008) * 4;
+            ctx.save();
+            ctx.fillStyle = "#ffd499";
+            ctx.font = "bold 20px Courier New";
+            ctx.textAlign = "center";
+            ctx.fillText("▼", near.x, near.topY + bounce);
+            ctx.restore();
+        }
+    }
+
+    // Partículas Ghibli
+    state.petals.forEach((p) => {
+        if (state.accepted || scene.particleStyle === "sakura") {
+            ctx.fillStyle = "rgba(255, 182, 203, 0.8)";
+        } else if (scene.particleStyle === "golden") {
+            ctx.fillStyle = "rgba(255, 224, 150, 0.55)";
+        } else {
+            ctx.fillStyle = "rgba(255, 218, 165, 0.62)";
+        }
+        ctx.fillRect(Math.round(p.x), Math.round(p.y), Math.round(p.size), Math.round(p.size * 0.7));
+    });
+
+    // Cortina de transición entre escenas
+    if (state.transition.active && state.transition.alpha > 0.005) {
+        ctx.save();
+        ctx.fillStyle = `rgba(18, 13, 22, ${state.transition.alpha.toFixed(3)})`;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.restore();
+    }
+}
+
+function loop() {
+    requestAnimationFrame(loop);
+    try {
+        update();
+        draw();
+    } catch (err) {
+        console.error("Error en el bucle del juego:", err);
+        if (state.transition.active) {
+            finishSceneTransition();
+        }
+    }
+}
+
+requestAnimationFrame(loop);
